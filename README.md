@@ -3,8 +3,7 @@
 CM2604 Machine Learning, Part 1, academic year 2026/2027.
 
 This project compares KNN, Logistic Regression and Random Forest for binary
-churn classification. The assessment permits Full AI for Part 1. AI assistance
-and the production process are disclosed in `AI_ACKNOWLEDGEMENT.md`.
+churn classification.
 
 ## Predeclared experiment
 
@@ -32,7 +31,6 @@ and the production process are disclosed in `AI_ACKNOWLEDGEMENT.md`.
 - `Telco_Churn.ipynb`: companion notebook with saved tables and plots.
 - `outputs/`: recorded results, all search candidates, plots,
   and runtime details. Run the experiment to regenerate local predictions and split records.
-- `AI_ACKNOWLEDGEMENT.md`: the actual role of AI assistance.
 
 The report, raw CSV and fitted model are included in the downloadable package
 but excluded from Git. The CSV can be downloaded by the script and the model
