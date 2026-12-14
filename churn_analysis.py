@@ -38,6 +38,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 from threadpoolctl import threadpool_limits
 
 SEED = 42
+THRESHOLD = 0.5
 DATA_URL = ("https://raw.githubusercontent.com/IBM/"
             "telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv")
 DATA_SHA256 = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
@@ -121,8 +122,13 @@ def build_pipeline(model, scale=True):
     ])
 
 
+def predict_churn(probability):
+    """Apply the same cut-off to every reported classification."""
+    return (np.asarray(probability) >= THRESHOLD).astype(int)
+
+
 def scores(y, probability):
-    prediction = (np.asarray(probability) >= 0.5).astype(int)
+    prediction = predict_churn(probability)
     tn, fp, fn, tp = confusion_matrix(y, prediction, labels=[0, 1]).ravel()
     return {
         "accuracy": accuracy_score(y, prediction),
@@ -195,7 +201,7 @@ def exploratory_analysis(raw, training, out):
 
 def audit_groups(test, y, probability):
     rows = []
-    prediction = np.asarray(probability) >= .5
+    prediction = predict_churn(probability)
     y = np.asarray(y)
     for field in ["gender", "SeniorCitizen"]:
         for group in sorted(test[field].unique()):
@@ -219,7 +225,7 @@ def bootstrap_intervals(y, probability, repetitions=1000):
         idx = np.concatenate([rng.choice(g, len(g), replace=True) for g in groups])
         estimates.append([average_precision_score(y[idx], probability[idx]),
                           roc_auc_score(y[idx], probability[idx]),
-                          f1_score(y[idx], probability[idx] >= .5)])
+                          f1_score(y[idx], predict_churn(probability[idx]))])
     bounds = np.quantile(estimates, [.025, .975], axis=0)
     return {metric: [float(bounds[0, i]), float(bounds[1, i])]
             for i, metric in enumerate(["ap", "roc_auc", "f1"])}
@@ -243,7 +249,7 @@ def evaluation_plots(y, predictions, out):
     save_figure(fig, out / "figures", "roc_pr_curves.png")
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), constrained_layout=True)
     for ax, (name, probability) in zip(axes, tuned):
-        cm = confusion_matrix(y, probability >= .5, labels=[0, 1])
+        cm = confusion_matrix(y, predict_churn(probability), labels=[0, 1])
         ax.imshow(cm, cmap="Greys", vmin=0, vmax=cm.max())
         for (i, j), value in np.ndenumerate(cm):
             ax.text(j, i, str(value), ha="center", va="center",
@@ -331,7 +337,7 @@ def run_experiment(root=None, jobs=2):
     # This record is written before any final test predictions are computed.
     write_json(out / "selection_before_test.json", {
         "selected_model": winner, "selection_metric": "training CV average precision",
-        "decision_threshold": .5, "best_parameters": chosen_params,
+        "decision_threshold": THRESHOLD, "best_parameters": chosen_params,
         "search_spaces": {k: v[2] for k, v in configurations.items()},
         "selected_at_utc": datetime.now(timezone.utc).isoformat()})
     cv_table.to_csv(out / "cross_validation.csv", index=False)

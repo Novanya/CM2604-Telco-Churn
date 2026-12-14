@@ -9,7 +9,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from churn_analysis import (
     DATA_SHA256, NUMERIC, build_pipeline, load_data,
-    make_features, prepare_frame, scores, validate_data,
+    make_features, predict_churn, prepare_frame, scores, validate_data,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -19,6 +19,13 @@ class CourseworkTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.raw = load_data(ROOT / "data" / "Telco-Customer-Churn.csv")
+
+    def test_threshold_includes_exactly_half(self):
+        probabilities = [0.49, 0.50, 0.51]
+        np.testing.assert_array_equal(predict_churn(probabilities), [0, 1, 1])
+        result = scores([0, 1, 0], probabilities)
+        self.assertEqual((result["tn"], result["fp"], result["fn"], result["tp"]),
+                         (1, 1, 0, 1))
 
     def test_invalid_target_and_duplicate_ids_rejected(self):
         bad = self.raw.copy()

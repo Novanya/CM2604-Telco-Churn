@@ -28,7 +28,7 @@ and the production process are disclosed in `AI_ACKNOWLEDGEMENT.md`.
 - `churn_analysis.py`: data checks, preprocessing, EDA, models, tuning,
   evaluation, bootstrap intervals and subgroup auditing.
 - `run_coursework.py`: one command to reproduce the full experiment.
-- `test_coursework.py`: five checks for data handling and saved results.
+- `test_coursework.py`: six checks for data handling and saved results.
 - `Telco_Churn.ipynb`: companion notebook with saved tables and plots.
 - `outputs/`: recorded results, all search candidates, plots,
   and runtime details. Run the experiment to regenerate local predictions and split records.
@@ -112,7 +112,7 @@ false-positive-rate differences between senior and non-senior customers.
 
 ## Verification
 
-The full command-line experiment ran successfully. All five unit checks
+The full command-line experiment ran successfully. All six unit checks
 passed, including recalculation of every recorded evaluation metric from
 the saved predictions and exact comparison with a reloaded fitted model.
 The seven notebook code cells were executed sequentially in an IPython
