@@ -1,0 +1,14 @@
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+data/*.csv
+outputs/models/
+report/
+*.zip
+*.bundle
+Viva_Guide*.txt
+GITHUB_SETUP.md
+outputs/report_*.json
+outputs/test_predictions.csv
+outputs/split_manifest.csv

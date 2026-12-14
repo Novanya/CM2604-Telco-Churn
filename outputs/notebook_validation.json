@@ -1,0 +1,8 @@
+{
+  "nbformat_validation": "passed",
+  "code_cells_executed": 7,
+  "execution_method": "Sequential execution in IPython InteractiveShell",
+  "interactive_jupyter_kernel_tested": false,
+  "reason": "The build environment prohibits kernel socket creation.",
+  "mode": "View saved full experiment results; model run validated separately."
+}

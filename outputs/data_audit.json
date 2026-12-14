@@ -1,0 +1,16 @@
+{
+  "rows": 7043,
+  "columns": 21,
+  "class_counts": {
+    "No": 5174,
+    "Yes": 1869
+  },
+  "duplicate_ids": 0,
+  "repeated_profiles_with_target": 22,
+  "blank_totalcharges": 11,
+  "blank_totalcharges_zero_tenure": 11,
+  "train_n": 5634,
+  "test_n": 1409,
+  "train_churned": 1495,
+  "test_churned": 374
+}
