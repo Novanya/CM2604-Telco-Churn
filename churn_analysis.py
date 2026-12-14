@@ -41,14 +41,15 @@ SEED = 42
 DATA_URL = ("https://raw.githubusercontent.com/IBM/"
             "telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv")
 DATA_SHA256 = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
-NUMERIC = ["tenure", "MonthlyCharges", "TotalCharges", "ServiceCount"]
+RAW_NUMERIC = ["tenure", "MonthlyCharges", "TotalCharges"]
+NUMERIC = RAW_NUMERIC + ["ServiceCount"]
 ADDONS = ["OnlineSecurity", "OnlineBackup", "DeviceProtection",
           "TechSupport", "StreamingTV", "StreamingMovies"]
 CATEGORICAL = ["Partner", "Dependents", "PhoneService", "MultipleLines",
                "InternetService", *ADDONS, "Contract", "PaperlessBilling",
                "PaymentMethod"]
 RAW_COLUMNS = {"customerID", "gender", "SeniorCitizen", "Churn",
-               *NUMERIC[:-1], *CATEGORICAL}
+               *RAW_NUMERIC, *CATEGORICAL}
 SCORING = {"ap": "average_precision", "roc_auc": "roc_auc",
            "f1": "f1", "recall": "recall"}
 
@@ -88,7 +89,7 @@ def prepare_frame(data):
     data = data.copy()
     for col in data.select_dtypes(include="object"):
         data[col] = data[col].str.strip().replace("", np.nan)
-    for col in NUMERIC[:-1]:
+    for col in RAW_NUMERIC:
         data[col] = pd.to_numeric(data[col], errors="coerce")
     # Assumption: a new customer with no bill has accumulated zero charges.
     structural_zero = data.TotalCharges.isna() & data.tenure.eq(0)
@@ -145,6 +146,12 @@ def exploratory_analysis(raw, training, out):
     frame = prepare_frame(training)
     frame["ChurnFlag"] = frame.Churn.map({"No": 0, "Yes": 1})
     frame[NUMERIC].describe().T.to_csv(out / "numeric_statistics_train.csv")
+    # Group tenure for exploration only. Models still use months as a number.
+    bands = pd.cut(frame.tenure, [-1, 12, 24, 48, 72],
+                   labels=["0-12", "13-24", "25-48", "49-72"])
+    by_tenure = frame.groupby(bands, observed=True).ChurnFlag.agg(
+        customers="size", churned="sum", churn_rate="mean")
+    by_tenure.to_csv(out / "churn_by_tenure_train.csv")
     records = []
     for col in CATEGORICAL + ["gender", "SeniorCitizen"]:
         grouped = frame.groupby(col, dropna=False).ChurnFlag.agg(["count", "sum", "mean"])

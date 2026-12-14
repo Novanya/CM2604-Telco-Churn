@@ -126,3 +126,10 @@ The main report is below 2,000 words even when numeric tables and captions
 are counted. The source code appendix is excluded by the assessment's
 word-count rules.
 
+## Churn by length of service
+
+The training data show a drop in churn from 822 of 1,737 customers (47.3%)
+in months 0–12 to 178 of 1,789 (9.9%) in months 49–72. Contract terms
+may also differ between these groups. This comparison alone cannot show
+whether longer service causes customers to stay. See
+`outputs/churn_by_tenure_train.csv` for all four groups.
