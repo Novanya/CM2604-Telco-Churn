@@ -131,3 +131,17 @@ in months 0–12 to 178 of 1,789 (9.9%) in months 49–72. Contract terms
 may also differ between these groups. This comparison alone cannot show
 whether longer service causes customers to stay. See
 `outputs/churn_by_tenure_train.csv` for all four groups.
+
+## Interpreting the Random Forest results
+
+At the fixed classification threshold of 0.5, the tuned Random Forest
+correctly identified 191 customers who churned and incorrectly flagged
+104 customers who stayed.
+
+- Precision = 191 / (191 + 104) = 64.75%
+- Recall = 191 / (191 + 183) = 51.07%
+
+This means approximately 65% of customers predicted to churn actually
+churned. However, the model missed nearly half of the actual churners.
+A retention campaign using this model would therefore need to consider
+both missed customers and the cost of unnecessary interventions.
