@@ -1,9 +1,9 @@
 {
   "seed": 42,
   "cv_folds": 5,
-  "jobs": 2,
+  "jobs": 6,
   "dataset_sha256": "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91",
-  "python": "3.12.14",
+  "python": "3.12.16",
   "numpy": "2.3.5",
   "pandas": "2.2.3",
   "scipy": "1.17.0",
@@ -56,6 +56,6 @@
     "cat__PaymentMethod_Electronic check",
     "cat__PaymentMethod_Mailed check"
   ],
-  "elapsed_seconds": 175.7697598220002,
-  "completed_at_utc": "2026-10-23T09:32:34.655994+00:00"
+  "elapsed_seconds": 61.98176549800007,
+  "completed_at_utc": "2026-12-15T02:39:32.187736+00:00"
 }

@@ -71,7 +71,12 @@ class CourseworkTests(unittest.TestCase):
         np.testing.assert_allclose(result.sum(axis=1), 1)
         np.testing.assert_array_equal(numeric.named_steps["scale"].mean_, old_mean)
 
-    @unittest.skipUnless((ROOT / "outputs/run_info.json").exists(), "Run the experiment first")
+    @unittest.skipUnless(
+        all((ROOT / "outputs" / name).exists() for name in [
+            "split_manifest.csv", "test_predictions.csv", "models/selected_pipeline.joblib"
+        ]),
+        "Run python run_coursework.py first to generate local files",
+    )
     def test_saved_results_and_model_reproduce(self):
         out = ROOT / "outputs"
         manifest = pd.read_csv(out / "split_manifest.csv")

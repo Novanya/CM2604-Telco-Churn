@@ -35,7 +35,6 @@ from sklearn.model_selection import (
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
-from threadpoolctl import threadpool_limits
 
 SEED = 42
 THRESHOLD = 0.5
@@ -51,8 +50,8 @@ CATEGORICAL = ["Partner", "Dependents", "PhoneService", "MultipleLines",
                "PaymentMethod"]
 RAW_COLUMNS = {"customerID", "gender", "SeniorCitizen", "Churn",
                *RAW_NUMERIC, *CATEGORICAL}
-SCORING = {"ap": "average_precision", "roc_auc": "roc_auc",
-           "f1": "f1", "recall": "recall"}
+# Model selection uses ranking only. Apply the 0.50 rule in scores().
+SCORING = "average_precision"
 
 
 def write_json(path, value):
@@ -260,11 +259,7 @@ def evaluation_plots(y, predictions, out):
     save_figure(fig, out / "figures", "confusion_matrices.png")
 
 
-def run_experiment(root=None, jobs=2):
-    root = Path(root) if root else Path(__file__).resolve().parent
-    out = root / "outputs"
-    for folder in [out, out / "figures", out / "searches", out / "models"]:
-        folder.mkdir(parents=True, exist_ok=True)
+def prepare_data(root, out):
     raw = load_data(root / "data" / "Telco-Customer-Churn.csv")
     target = raw.Churn.map({"No": 0, "Yes": 1}).astype(int)
     train_idx, test_idx = train_test_split(np.arange(len(raw)), test_size=.2,
@@ -288,9 +283,14 @@ def run_experiment(root=None, jobs=2):
              "train_churned": int(y_train.sum()), "test_churned": int(y_test.sum())}
     write_json(out / "data_audit.json", audit)
     exploratory_analysis(raw, train, out)
+    return x_train, x_test, y_train, y_test
+
+
+def train_models(x_train, y_train, out, jobs):
+    # Use one exact neighbour search method for both KNN runs.
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
     configurations = {
-        "KNN": (KNeighborsClassifier(), True,
+        "KNN": (KNeighborsClassifier(algorithm="kd_tree"), True,
                 {"model__n_neighbors": [5, 11, 21, 41, 61],
                  "model__weights": ["uniform", "distance"], "model__p": [1, 2]}),
         "Logistic Regression": (LogisticRegression(max_iter=3000, random_state=SEED), True,
@@ -303,7 +303,6 @@ def run_experiment(root=None, jobs=2):
                  "model__class_weight": [None, "balanced"]}),
     }
     fitted, cv_rows, chosen_params = {}, [], {}
-    started = time.perf_counter()
     for name, (estimator, scale, grid) in configurations.items():
         print(f"Training and tuning {name}...", flush=True)
         pipe = build_pipeline(estimator, scale)
@@ -311,10 +310,10 @@ def run_experiment(root=None, jobs=2):
                                      scoring=SCORING, n_jobs=jobs, error_score="raise")
         fitted[f"{name} | Baseline"] = clone(pipe).fit(x_train, y_train)
         cv_rows.append({"model": name, "setting": "Baseline",
-                        "cv_ap_mean": baseline_cv["test_ap"].mean(),
-                        "cv_ap_std": baseline_cv["test_ap"].std(), "candidates": 1})
-        common = dict(scoring=SCORING, refit="ap", cv=cv, n_jobs=jobs,
-                      error_score="raise", return_train_score=True)
+                        "cv_ap_mean": baseline_cv["test_score"].mean(),
+                        "cv_ap_std": baseline_cv["test_score"].std(), "candidates": 1})
+        common = dict(scoring=SCORING, refit=True, cv=cv, n_jobs=jobs,
+                      error_score="raise", return_train_score=False)
         if name == "Random Forest":
             search = RandomizedSearchCV(pipe, grid, n_iter=24,
                                         random_state=SEED, **common)
@@ -327,8 +326,8 @@ def run_experiment(root=None, jobs=2):
         result.to_csv(out / "searches" / f"{name.replace(' ', '_')}.csv", index=False)
         best = search.best_index_
         cv_rows.append({"model": name, "setting": "Tuned",
-                        "cv_ap_mean": result.loc[best, "mean_test_ap"],
-                        "cv_ap_std": result.loc[best, "std_test_ap"],
+                        "cv_ap_mean": result.loc[best, "mean_test_score"],
+                        "cv_ap_std": result.loc[best, "std_test_score"],
                         "candidates": len(result)})
     cv_table = pd.DataFrame(cv_rows)
     tuned_cv = cv_table.loc[cv_table.setting.eq("Tuned")]
@@ -341,6 +340,10 @@ def run_experiment(root=None, jobs=2):
         "search_spaces": {k: v[2] for k, v in configurations.items()},
         "selected_at_utc": datetime.now(timezone.utc).isoformat()})
     cv_table.to_csv(out / "cross_validation.csv", index=False)
+    return fitted, chosen_key
+
+
+def evaluate_models(fitted, chosen_key, x_train, x_test, y_train, y_test, out):
     predictions, rows = {}, []
     dummy = DummyClassifier(strategy="most_frequent").fit(x_train, y_train)
     rows.append({"model": "Majority dummy", "setting": "Reference",
@@ -355,14 +358,18 @@ def run_experiment(root=None, jobs=2):
         rows.append(row)
     metrics = pd.DataFrame(rows)
     metrics.to_csv(out / "model_comparison.csv", index=False)
-    pd.DataFrame({"row_index": test_idx, "actual": y_test.to_numpy(),
+    pd.DataFrame({"row_index": x_test.index, "actual": y_test.to_numpy(),
                   **predictions}).to_csv(out / "test_predictions.csv", index=False)
     probability = predictions[chosen_key]
-    audit_groups(test, y_test, probability).to_csv(out / "subgroup_audit.csv", index=False)
+    audit_groups(x_test, y_test, probability).to_csv(out / "subgroup_audit.csv", index=False)
     write_json(out / "bootstrap_intervals.json", bootstrap_intervals(y_test, probability))
     evaluation_plots(y_test, predictions, out)
+    return metrics
+
+
+def explain_model(model, winner, x_test, y_test, out, jobs):
     # Post-selection interpretation only: these values never choose features/models.
-    importance = permutation_importance(fitted[chosen_key], x_test, y_test,
+    importance = permutation_importance(model, x_test, y_test,
                     scoring="average_precision", n_repeats=10, random_state=SEED, n_jobs=jobs)
     table = pd.DataFrame({"feature": x_test.columns, "mean_ap_drop": importance.importances_mean,
                           "std_ap_drop": importance.importances_std}).sort_values("mean_ap_drop")
@@ -372,6 +379,19 @@ def run_experiment(root=None, jobs=2):
     ax.barh(top.feature, top.mean_ap_drop, xerr=top.std_ap_drop, color="0.45", capsize=2)
     ax.set(xlabel="Mean decrease in test average precision", title=f"{winner} feature importance")
     save_figure(fig, out / "figures", "feature_importance.png")
+
+
+def run_experiment(root=None, jobs=2):
+    root = Path(root) if root else Path(__file__).resolve().parent
+    out = root / "outputs"
+    for folder in [out, out / "figures", out / "searches", out / "models"]:
+        folder.mkdir(parents=True, exist_ok=True)
+    started = time.perf_counter()
+    x_train, x_test, y_train, y_test = prepare_data(root, out)
+    fitted, chosen_key = train_models(x_train, y_train, out, jobs)
+    metrics = evaluate_models(fitted, chosen_key, x_train, x_test, y_train, y_test, out)
+    winner = chosen_key.split(" | ")[0]
+    explain_model(fitted[chosen_key], winner, x_test, y_test, out, jobs)
     joblib.dump(fitted[chosen_key], out / "models" / "selected_pipeline.joblib")
     feature_names = fitted[chosen_key].named_steps["preprocess"].get_feature_names_out()
     write_json(out / "run_info.json", {

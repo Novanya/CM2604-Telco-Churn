@@ -32,10 +32,19 @@ churn classification.
 - `outputs/`: recorded results, all search candidates, plots,
   and runtime details. Run the experiment to regenerate local predictions and split records.
 
-The report, raw CSV and fitted model are included in the downloadable package
-but excluded from Git. The CSV can be downloaded by the script and the model
-can be reproduced. This also keeps personal cover-page details out of a code
-repository by default; the report is supplied separately.
+The report is supplied separately. Running the experiment downloads the
+original CSV if needed, checks its SHA-256 hash and saves the fitted model.
+These files stay outside Git.
+
+## How the code works
+
+1. `prepare_data` checks the data, splits it and makes the exploratory plots.
+2. `train_models` compares the three models by average precision (AP).
+   Both KNN runs use the same exact KD-tree neighbour search. Keep row order
+   fixed because equally distant neighbours can have different labels.
+3. `evaluate_models` uses a churn probability of 0.50 or higher for positive
+   predictions. Cross-validation uses only AP, which needs no fixed threshold.
+4. `explain_model` shuffles individual columns to see how much AP falls.
 
 ## Run on Windows
 
@@ -63,7 +72,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m unittest test_coursework -v
 ```
 
-The recorded full experiment took about 176 seconds in its build environment;
+The recorded full experiment took about 62 seconds with six workers;
 your computer may take longer. `--jobs 1` reduces parallel resource use.
 Rerunning replaces the result files. No GPU or paid service is required.
 The script verifies the dataset checksum and downloads the IBM CSV if absent.
@@ -88,7 +97,7 @@ cross-validation average precision**, before evaluating the test set.
 | Model | Setting | Test AP | ROC-AUC | Accuracy | Recall | F1 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Majority dummy | Reference | 0.2654 | 0.5000 | 0.7346 | 0.0000 | 0.0000 |
-| KNN | Baseline | 0.5064 | 0.7786 | 0.7573 | 0.4920 | 0.5183 |
+| KNN | Baseline | 0.5056 | 0.7774 | 0.7566 | 0.4920 | 0.5176 |
 | KNN | Tuned | 0.6051 | 0.8305 | 0.7807 | 0.5775 | 0.5830 |
 | Logistic Regression | Baseline | 0.6316 | 0.8410 | 0.8013 | 0.5535 | 0.5965 |
 | Logistic Regression | Tuned | 0.6316 | 0.8410 | 0.8013 | 0.5535 | 0.5965 |
@@ -110,19 +119,11 @@ false-positive-rate differences between senior and non-senior customers.
 
 ## Verification
 
-The full command-line experiment ran successfully. All six unit checks
-passed, including recalculation of every recorded evaluation metric from
-the saved predictions and exact comparison with a reloaded fitted model.
-The seven notebook code cells were executed sequentially in an IPython
-interpreter and the notebook format was validated. A live Jupyter kernel
-was not tested because the build environment blocks local kernel sockets;
-the command-line path is independently tested.
-
-The DOCX was rendered and its pages visually reviewed. Appendix A contains
-the exact source files and all executable notebook cells, not screenshots.
-The main report is below 2,000 words even when numeric tables and captions
-are counted. The source code appendix is excluded by the assessment's
-word-count rules.
+The first five tests can run before training. The sixth checks the split,
+saved predictions and reloaded model. It skips when the local files are
+missing. Run the experiment first to run all six tests. The saved results
+come from the command-line run. The seven notebook cells were also run in
+sequence in IPython.
 
 ## Churn by length of service
 
